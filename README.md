@@ -170,14 +170,30 @@ Retrain when empirical **P10–P90 coverage** drifts off the nominal **80%** ban
 
 ## Train locally
 
-Requires **Python 3.11**.
+Requires **Python 3.11 or 3.12** (`requires-python = ">=3.11,<3.13"`).
+
+**Reproducible install (CI-parity, no torch):** third-party deps install from wheels only using the hashed lock; the editable install adds this repo without re-resolving deps.
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -e ".[dev,train,serve]"
-python scripts/fetch_data.py
+python -m pip install --upgrade pip
+python -m pip install --only-binary=:all: --require-hashes -r requirements-dev.lock
+python -m pip install --no-deps -e .
 pytest tests/ -q
+```
+
+Regenerate the lock after dependency changes:
+
+```powershell
+uv pip compile pyproject.toml --universal --extra dev --extra serve --generate-hashes --no-emit-package energy-forecasting-service -o requirements-dev.lock
+```
+
+Optional **training** stack (torch, not in the lock):
+
+```powershell
+python -m pip install -e ".[train]"
+python scripts/fetch_data.py
 
 # Smoke train (logs to ./mlruns)
 python scripts/train.py --n-splits 2 --max-epochs 2 --max-plants 2 --hidden-size 16 --limit-train-batches 20 --limit-val-batches 5 --run-name tft-h16-smoke

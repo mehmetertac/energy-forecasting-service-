@@ -7,7 +7,7 @@ name = "energy-forecasting-service"
 version = "1.0.0"
 description = "Probabilistic solar TFT serving stack: MLflow tracking, FastAPI, Streamlit"
 readme = "README.md"
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.11,<3.13"
 license = { text = "Apache-2.0" }
 authors = [{ name = "mehmetertac" }]
 dependencies = [

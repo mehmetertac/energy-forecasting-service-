@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - README **API reference** table for `/health`, `/plants`, `/metrics`, `/forecast`, and `/schema`.
 - This changelog.
+- Universal hashed `requirements-dev.lock` for `[dev,serve]` with wheels-only install documentation.
+- CI `repro` job: clean clone, locked pip install, pytest smoke on `windows-latest` and `ubuntu-latest` (Python 3.11 and 3.12).
+
+### Changed
+
+- `requires-python` widened to `>=3.11,<3.13`.
 
 ## [1.0.1] - 2026-11-05
 

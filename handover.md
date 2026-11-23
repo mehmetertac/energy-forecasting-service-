@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-11-05
+**Last updated:** 2026-11-23
 
 Week 9 project: **energy-forecasting-service** — ship the Week 5 TFT with MLOps (tracking first).
 
@@ -19,6 +19,7 @@ Remote: https://github.com/mehmetertac/energy-forecasting-service-.git
 | Failure modes | Done — empty store / stale batch → 503; unknown plant → 404; missing covariates / stale model blocked at publish time |
 | W&B optional `--wandb` mirror | Wired; not executed (no `WANDB_API_KEY` on this machine) |
 | Unit tests + pre-commit + GitHub Actions CI (no torch) | Done — serving store, batch job, API 503/404, schema + 422 validation; ruff + pytest + Docker build on every push/PR |
+| Reproducible host install | Done — `requirements-dev.lock` (`[dev,serve]`), wheels-only docs, `repro` CI matrix (Windows + Ubuntu, Python 3.11/3.12) |
 | Docker image + compose | Done — multi-stage serve image (~1.39 GB); compose: MLflow → one-shot batch → API → dashboard |
 | Streamlit dashboard | Done — site selector, horizon slider, P50 + P10–P90 band over actuals, pinball/coverage panel |
 | README API reference table + `CHANGELOG.md` | Done — v1.0.1 portfolio polish |
@@ -33,9 +34,12 @@ Take the Week 5 global TFT (`QuantileLoss` at 0.1 / 0.5 / 0.9, 168h encoder, 24h
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -e ".[dev,train,serve]"
-python scripts/fetch_data.py
+python -m pip install --upgrade pip
+python -m pip install --only-binary=:all: --require-hashes -r requirements-dev.lock
+python -m pip install --no-deps -e .
 pytest tests/ -q
+python -m pip install -e ".[train]"
+python scripts/fetch_data.py
 python scripts/train.py --n-splits 2 --max-epochs 2 --max-plants 2 --hidden-size 16 --limit-train-batches 20 --limit-val-batches 5
 python scripts/register_model.py
 python scripts/daily_forecast.py
@@ -83,6 +87,7 @@ python scripts/fetch_data.py
 | `scripts/train.py` | Rolling-origin CV CLI |
 | `scripts/register_model.py` | Register best run → Production |
 | `scripts/seed_docker_mlruns.py` | Seed `tft-solar-quantile` Production for Docker smoke |
+| `requirements-dev.lock` | Universal hashed pin for `[dev,serve]` (wheels-only host/CI install) |
 | `docker-compose.yml` | MLflow + one-shot batch + API + dashboard |
 | `Dockerfile` | Multi-stage serve image (uvicorn, non-root, `/data` volume) |
 | `docs/dashboard.png` | README hero screenshot (Streamlit, not matplotlib) |
@@ -148,4 +153,4 @@ Three 2-fold / 2-epoch / 2-plant runs, `hidden_size` ∈ {16, 32, 64}. Best by `
 
 ## Key commit
 
-Portfolio polish — README API reference, CHANGELOG, Streamlit dashboard screenshot, release v1.0.1 (pending push).
+Reproducibility sweep — Python 3.11–3.12 pin, `requirements-dev.lock`, wheels-only docs, CI `repro` matrix; skip `.mp4`/`.webm` in file-size guard.
