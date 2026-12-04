@@ -8,7 +8,7 @@ from pathlib import Path
 MAX_LINES = 1000
 ROOT = Path(__file__).resolve().parents[1]
 SCAN_DIRS = ("src", "tests", "scripts", "docs", "notebooks", "dashboard", "docker")
-SKIP_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".parquet", ".csv", ".zip", ".ckpt"}
+SKIP_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".parquet", ".csv", ".zip", ".ckpt", ".mp4", ".webm"}
 
 
 def iter_files() -> list[Path]:

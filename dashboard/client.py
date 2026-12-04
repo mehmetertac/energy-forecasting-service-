@@ -36,6 +36,13 @@ def fetch_metrics() -> dict[str, Any]:
         return response.json()
 
 
+def fetch_monitoring(*, days: int = 30) -> dict[str, Any]:
+    with httpx.Client(timeout=30.0) as client:
+        response = client.get(f"{api_url()}/monitoring", params={"days": days})
+        response.raise_for_status()
+        return response.json()
+
+
 def fetch_forecast(*, plant_id: str, horizon: int) -> dict[str, Any]:
     with httpx.Client(timeout=30.0) as client:
         response = client.post(
