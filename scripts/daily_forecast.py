@@ -46,7 +46,7 @@ def main() -> int:
     parser.add_argument(
         "--seed-if-missing",
         action="store_true",
-        help="Seed synthetic Production model when registry is empty (compose smoke only)",
+        help="Seed synthetic Production when missing or older than --model-max-age-hours (compose smoke only)",
     )
     args = parser.parse_args()
 

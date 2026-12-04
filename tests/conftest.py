@@ -2,6 +2,18 @@
 
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+
+# LightGBM must load before MLflow's MKL runtime. The reverse order raises
+# an access violation inside LGBM_DatasetSetField on Windows.
+try:
+    import lightgbm  # noqa: F401
+except ImportError:
+    pass
+
 import numpy as np
 import pandas as pd
 import pytest

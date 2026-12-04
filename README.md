@@ -58,7 +58,39 @@ flowchart LR
 
 **API** — `POST /forecast` reads the store by `plant_id` + `horizon`. Sub-second lookups; no torch at request time.
 
-**Dashboard** — Streamlit reads the same API contract: site selector, horizon slider, P50 line with P10–P90 band over actuals, pinball/coverage panel.
+**Dashboard** — Streamlit reads the same API contract: site selector, horizon slider, P50 line with P10–P90 band over actuals, pinball/coverage panel. A second tab reads `GET /monitoring` (rolling coverage, pinball, feature PSI, retrain badge) when Postgres is configured.
+
+## Production loop
+
+The SQLite batch store above serves the API. A second store, Postgres, keeps every forecast vintage so the same service can be backtested and monitored.
+
+```mermaid
+flowchart LR
+  parquet[OPSD_parquet] --> flow[daily_flow]
+  flow --> pg[Postgres]
+  pg --> backtest[backtest.py]
+  pg --> mon["GET /monitoring"]
+  mon --> dash[Streamlit_Monitoring]
+  flow --> issue[GitHub_issue]
+```
+
+| Piece | Where |
+|-------|--------|
+| Schema | [sql/001_schema.sql](sql/001_schema.sql), optional Timescale in [sql/002_timescale.sql](sql/002_timescale.sql). Design notes in [sql/README.md](sql/README.md). |
+| Ingest | `python scripts/ingest.py --end 2019-12-31` |
+| LightGBM quantiles | `python scripts/train_lgbm.py --train-until 2019-12-31` writes `model_versions` |
+| Daily replay | `python scripts/run_pipeline.py --date 2020-01-02` or `--advance`. Prefect flow: `daily_flow` |
+| Schedule | [.github/workflows/daily-pipeline.yml](.github/workflows/daily-pipeline.yml) at 05:00 UTC, against a `DATABASE_URL` secret (Neon) |
+| Drift | Evidently HTML under `artifacts/reports/`, plus PSI. Coverage below 80% for 7 scored days, or PSI above 0.20, opens a `retrain-trigger` issue |
+| Backtest | `python scripts/backtest.py --model lgbm-solar-quantile:1 --start 2020-01-01 --end 2020-01-14` |
+
+The clock is a **replay** over 2018-01-09 .. 2020-09-30. Weather at the target hour is the archive value (a perfect forecast). Power lags never read past `issue_time`. TFT runs only when torch and a checkpoint path are registered; otherwise that step is skipped and the run is `degraded`. LightGBM runs every day.
+
+Compose profile (TimescaleDB, not the default stack):
+
+```powershell
+docker compose --profile pipeline up --build db pipeline
+```
 
 ## API example
 
@@ -107,6 +139,7 @@ All JSON error bodies use `{code, message, request_id, model_version?}`. Success
 | `GET` | `/health` | `200` — `status`, production `model_name` / `model_version` / `model_stage`, `inference_mode: batch` | `503` — `empty_forecasts`, `stale_forecast`; or `200` with `status: unhealthy` and `detail` on unexpected failures |
 | `GET` | `/plants` | `200` — `{ "plants": ["DE_PV_001", …] }` | `503` — `empty_forecasts`, `stale_forecast` |
 | `GET` | `/metrics` | `200` — `pinball_q10/q50/q90`, `pi_coverage`, `run_id`, model identity | `503` — `empty_forecasts`, `metrics_unavailable` |
+| `GET` | `/monitoring` | `200` — rolling `scores`, `feature_psi`, `prediction_psi`, `retrain_triggered` | `503` — `monitoring_unavailable` (no `DATABASE_URL`) |
 | `POST` | `/forecast` | `200` — `ForecastResponse` with P10/P50/P90 per horizon step | `404` — `unknown_plant`; `422` — validation (bad `plant_id`, `horizon` ∉ 1–24); `503` — `empty_forecasts`, `stale_forecast` |
 | `GET` | `/schema` | `200` — example forecast envelope (empty `forecasts` list) | — |
 
@@ -161,12 +194,12 @@ If on-demand TFT inference is added later, use the CPU torch index (~200 MB) —
 
 ### When to retrain
 
-Retrain when empirical **P10–P90 coverage** drifts off the nominal **80%** band:
+Retrain when empirical **P10–P90 coverage** stays under **80% for 7 scored days**, or when feature or prediction **PSI exceeds 0.20**. The daily flow evaluates that rule and opens a GitHub issue labelled `retrain-trigger` (dry-run locally, when no `GITHUB_TOKEN` is set).
 
-1. Check `GET /metrics` → `pi_coverage` (and fold metrics in MLflow).
-2. Run `python scripts/train.py` (rolling-origin CV logs pinball, CRPS, coverage).
-3. Promote with `python scripts/register_model.py`.
-4. Publish: `python scripts/daily_forecast.py`.
+1. Check `GET /monitoring` or `GET /metrics`.
+2. `python scripts/train_lgbm.py --train-until <date>` (or `scripts/train.py` for the TFT).
+3. Promote the TFT with `python scripts/register_model.py` when that model changed.
+4. Publish the API batch: `python scripts/daily_forecast.py`. The Postgres loop picks up the new LightGBM row on the next `scripts/run_pipeline.py`.
 
 ## Train locally
 
@@ -219,9 +252,16 @@ src/energy_forecasting/data/    # OPSD + Open-Meteo, features
 src/energy_forecasting/model/   # TFT, metrics, CV, MLflow tracking
 src/energy_forecasting/api/     # P10/P50/P90 schema + FastAPI batch inference
 src/energy_forecasting/serving/ # SQLite forecast store + day-ahead publish pipeline
+src/energy_forecasting/db/      # Postgres engine, migrations, ingest
+src/energy_forecasting/pipeline/# issue-time features, daily steps, Prefect flow
+src/energy_forecasting/monitoring/ # PSI, Evidently report, retrain rule
 scripts/train.py                # rolling-origin CV + tracking
+scripts/train_lgbm.py           # LightGBM quantiles → model_versions
 scripts/register_model.py       # register best run → Production
 scripts/daily_forecast.py       # nightly batch: registry → SQLite
+scripts/run_pipeline.py         # one replay day: actuals → forecasts → drift
+scripts/backtest.py             # replay a registered version over a window
+sql/                            # Postgres DDL, Timescale option, analytical queries
 dashboard/                      # Streamlit dashboard (:8501 in compose)
 docker-compose.yml              # MLflow + batch + API + dashboard
 .github/workflows/ci.yml
@@ -235,7 +275,7 @@ docker-compose.yml              # MLflow + batch + API + dashboard
 | [docs/linkedin.md](docs/linkedin.md) | Paste-ready public write-up |
 | [docker/README.md](docker/README.md) | Image size, bake-vs-pull, compose notes |
 | [dashboard/README.md](dashboard/README.md) | Dashboard setup |
-| [data/README.md](data/README.md) | Sources and schemas |
+| [sql/README.md](sql/README.md) | Postgres schema and why issue_time × target_time |
 
 ## License
 

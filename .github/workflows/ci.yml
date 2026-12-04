@@ -7,6 +7,22 @@ on:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: timescale/timescaledb:latest-pg16
+        env:
+          POSTGRES_USER: energy
+          POSTGRES_PASSWORD: energy
+          POSTGRES_DB: energy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U energy -d energy"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://energy:energy@localhost:5432/energy
     steps:
       - uses: actions/checkout@v4
 
@@ -17,7 +33,7 @@ jobs:
           cache-dependency-path: pyproject.toml
 
       - name: Install package (no torch)
-        run: pip install -e ".[dev,serve]"
+        run: pip install -e ".[dev,serve,db,pipeline]"
 
       - name: Ruff lint
         run: ruff check .

@@ -16,6 +16,7 @@ from energy_forecasting.api.schema import (
     ForecastResponse,
     HealthResponse,
     MetricsResponse,
+    MonitoringResponse,
     PlantsResponse,
     QuantileForecast,
     enforce_quantile_order,
@@ -37,6 +38,7 @@ GetMetadataFn = Callable[[], BatchMetadata]
 ListPlantsFn = Callable[[], list[str]]
 GetMetricsFn = Callable[[], MetricsResponse]
 GetForecastsFn = Callable[[str, int, str | None], tuple[BatchMetadata, pd.DataFrame]]
+GetMonitoringFn = Callable[[int], MonitoringResponse]
 
 
 def _default_get_metadata() -> BatchMetadata:
@@ -72,6 +74,24 @@ def _default_get_metrics() -> MetricsResponse:
         pinball_q90=raw.get("mean_pinball_q90"),
         pi_coverage=raw.get("mean_pi_coverage"),
     )
+
+
+def _default_get_monitoring(days: int) -> MonitoringResponse:
+    from energy_forecasting.monitoring.service import MonitoringUnavailable, load_monitoring
+
+    try:
+        return load_monitoring(days)
+    except MonitoringUnavailable as exc:
+        raise RuntimeError(str(exc)) from exc
+
+
+def _default_get_monitoring(days: int) -> MonitoringResponse:
+    from energy_forecasting.monitoring.service import MonitoringUnavailable, load_monitoring
+
+    try:
+        return load_monitoring(days)
+    except MonitoringUnavailable as exc:
+        raise RuntimeError(str(exc)) from exc
 
 
 def _rows_to_forecasts(rows: pd.DataFrame, plant_id: str) -> list[QuantileForecast]:
@@ -128,6 +148,7 @@ def create_app(
     list_plants: ListPlantsFn | None = None,
     get_metrics: GetMetricsFn | None = None,
     get_forecasts_fn: GetForecastsFn | None = None,
+    get_monitoring: GetMonitoringFn | None = None,
     db_path: Path | None = None,
 ):
     """Return FastAPI app; inject store helpers in tests."""
@@ -177,6 +198,8 @@ def create_app(
         resolve_forecasts = get_forecasts_fn or _default_get_forecasts
         resolve_metrics = get_metrics or _default_get_metrics
 
+    resolve_monitoring = get_monitoring or _default_get_monitoring
+
     class RequestContextMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request: Request, call_next):
             request_id = request.headers.get("X-Request-ID") or new_request_id()
@@ -195,7 +218,7 @@ def create_app(
     app = FastAPI(
         title="energy-forecasting-service",
         description="Batch probabilistic TFT inference (P10/P50/P90) from SQLite forecast store.",
-        version="0.3.0",
+        version="1.2.0",
     )
     app.add_middleware(RequestContextMiddleware)
 
@@ -339,6 +362,22 @@ def create_app(
                 status_code=503,
                 detail=_error_detail(
                     code="metrics_unavailable",
+                    message=str(exc),
+                    request_id=request_id,
+                    model_version=_model_version_safe(resolve_metadata),
+                ),
+            ) from exc
+
+    @app.get("/monitoring", response_model=MonitoringResponse)
+    def monitoring(http_request: Request, days: int = 30) -> MonitoringResponse:
+        request_id = http_request.state.request_id
+        try:
+            return resolve_monitoring(days)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=_error_detail(
+                    code="monitoring_unavailable",
                     message=str(exc),
                     request_id=request_id,
                     model_version=_model_version_safe(resolve_metadata),

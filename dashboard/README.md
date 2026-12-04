@@ -23,6 +23,7 @@ Open http://127.0.0.1:8501
 - **Horizon slider** — 1–24 h, passed to `POST /forecast`
 - **Headline chart** — P50 line, shaded P10–P90 band, actual MW when cached
 - **Metrics panel** — pinball q50, PI coverage from `GET /metrics`, model version from forecast payload
+- **Monitoring tab** — rolling coverage against 80%, rolling pinball, feature PSI, retrain badge from `GET /monitoring`
 
 The chart keeps only the **latest forecast origin** so a full OOF table does not plot every historical day.
 

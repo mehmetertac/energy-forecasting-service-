@@ -91,11 +91,11 @@ docker compose up --build
 | Service | Port | Role |
 |---------|------|------|
 | `mlflow` | 5000 | Tracking + registry + artifact store |
-| `batch` | — | One-shot: `daily_forecast.py --seed-if-missing` → SQLite on `forecast-data` volume |
+| `batch` | — | One-shot: `daily_forecast.py --seed-if-missing` (seeds if Production is missing or stale) → SQLite on `forecast-data` volume |
 | `api` | 8000 | FastAPI — serves `FORECAST_DB=/data/forecasts.db` (starts after batch succeeds) |
 | `dashboard` | 8501 | Streamlit dashboard (reads API via `API_URL`) |
 
-Fresh-clone flow: MLflow starts → **batch** seeds Production if the registry is empty, publishes day-ahead rows to `/data/forecasts.db` → API serves → dashboard on :8501.
+Fresh-clone flow: MLflow starts → **batch** seeds Production if the registry is empty or the version is older than 24h, publishes day-ahead rows to `/data/forecasts.db` → API serves → dashboard on :8501.
 
 ### Nightly batch rerun
 
@@ -131,3 +131,13 @@ Or register a real run after training:
 ```
 
 Verified: after batch completes, `POST /forecast` returns 24 P10/P50/P90 rows for `DE_PV_001`.
+
+## Pipeline profile
+
+The default stack does not start Postgres. The production loop uses a separate image and a TimescaleDB service:
+
+```powershell
+docker compose --profile pipeline up --build db pipeline
+```
+
+`db` listens on `:5432` (`energy` / `energy`, database `energy`). `pipeline` runs one replay day (`scripts/run_pipeline.py --date 2020-01-02`) and expects `data/processed` mounted at `/app/data`. Point the API at the same database with `DATABASE_URL=postgresql+psycopg://energy:energy@db:5432/energy` only after the `db` extra is installed in the serve image; otherwise `GET /monitoring` returns 503.
