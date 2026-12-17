@@ -209,6 +209,6 @@ Three 2-fold / 2-epoch / 2-plant runs, `hidden_size` ∈ {16, 32, 64}. Best by `
 
 ## Key commit
 
-Push pending: v1.3.0 — Azure deploy, k8s, Databricks notebooks, demo store export, weather ablation, articles. Setup: [infra/GITHUB_SETUP.md](infra/GITHUB_SETUP.md).
+**15b6dfd** — v1.3.0 on branch `release/v1.3.0`, PR [#7](https://github.com/mehmetertac/energy-forecasting-service-/pull/7). After merge: push tags `v1.2.0`, `v1.3.0`; setup [infra/GITHUB_SETUP.md](infra/GITHUB_SETUP.md).
 
 Previously: reproducibility sweep — Python 3.11–3.12 pin, `requirements-dev.lock`, wheels-only docs, CI `repro` matrix.

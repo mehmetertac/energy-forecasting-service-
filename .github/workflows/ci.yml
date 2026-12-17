@@ -62,8 +62,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Dry-run kustomize
-        run: kubectl apply --dry-run=client -k k8s/
+      - name: Validate kustomize (offline)
+        run: kubectl kustomize k8s/ > /dev/null
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
