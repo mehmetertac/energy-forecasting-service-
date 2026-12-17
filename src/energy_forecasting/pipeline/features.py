@@ -38,6 +38,30 @@ FEATURE_COLUMNS = (
     *SOLAR_COLUMNS,
 )
 
+FEATURE_SET_CALENDAR: tuple[str, ...] = (
+    "horizon",
+    "capacity_mw",
+    *CALENDAR_COLUMNS,
+    *LAG_COLUMNS,
+)
+FEATURE_SET_SOLAR: tuple[str, ...] = FEATURE_SET_CALENDAR + SOLAR_COLUMNS
+FEATURE_SET_WEATHER: tuple[str, ...] = FEATURE_COLUMNS
+
+FEATURE_SET_CHOICES: dict[str, tuple[str, ...]] = {
+    "calendar": FEATURE_SET_CALENDAR,
+    "solar": FEATURE_SET_SOLAR,
+    "weather": FEATURE_SET_WEATHER,
+}
+
+
+def feature_columns_for_set(name: str) -> tuple[str, ...]:
+    """Named ablation feature sets: calendar, solar (geometry + clear-sky), weather (full)."""
+    key = name.strip().lower()
+    if key not in FEATURE_SET_CHOICES:
+        choices = ", ".join(sorted(FEATURE_SET_CHOICES))
+        raise ValueError(f"unknown feature set {name!r}; choose one of: {choices}")
+    return FEATURE_SET_CHOICES[key]
+
 
 def _as_utc(value: datetime | pd.Timestamp) -> pd.Timestamp:
     stamp = pd.Timestamp(value)

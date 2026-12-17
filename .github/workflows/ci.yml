@@ -57,6 +57,38 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  k8s-manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dry-run kustomize
+        run: kubectl apply --dry-run=client -k k8s/
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build CI image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: energy-forecasting-service:ci
+          cache-from: type=gha
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: energy-forecast-ci
+
+      - name: Deploy to kind
+        run: |
+          docker tag energy-forecasting-service:ci energy-forecasting-service:local
+          kind load docker-image energy-forecasting-service:local --name energy-forecast-ci
+          kubectl kustomize k8s/ | sed 's|ghcr.io/mehmetertac/energy-forecasting-service:latest|energy-forecasting-service:local|' | kubectl apply -f -
+          kubectl rollout status deployment/energy-forecasting-api --timeout=120s
+
   repro:
     runs-on: ${{ matrix.os }}
     strategy:

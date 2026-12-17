@@ -28,6 +28,8 @@ QUANTILE_BAND_PLOT = ARTIFACTS_DIR / "plots" / "quantile_bands.png"
 FORECAST_DB = Path(os.environ.get("FORECAST_DB", str(ARTIFACTS_DIR / "forecasts.db")))
 MODEL_MAX_AGE_HOURS = float(os.environ.get("MODEL_MAX_AGE_HOURS", "24"))
 FORECAST_MAX_AGE_HOURS = float(os.environ.get("FORECAST_MAX_AGE_HOURS", "36"))
+# Cloud/k8s baked SQLite (fixed 2020 vintage) — skip staleness when set.
+DEMO_FORECAST_SNAPSHOT = os.environ.get("DEMO_FORECAST_SNAPSHOT", "").strip().lower() in {"1", "true", "yes"}
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
 LGBM_MODEL_NAME = "lgbm-solar-quantile"

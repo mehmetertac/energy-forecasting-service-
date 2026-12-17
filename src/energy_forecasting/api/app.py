@@ -85,15 +85,6 @@ def _default_get_monitoring(days: int) -> MonitoringResponse:
         raise RuntimeError(str(exc)) from exc
 
 
-def _default_get_monitoring(days: int) -> MonitoringResponse:
-    from energy_forecasting.monitoring.service import MonitoringUnavailable, load_monitoring
-
-    try:
-        return load_monitoring(days)
-    except MonitoringUnavailable as exc:
-        raise RuntimeError(str(exc)) from exc
-
-
 def _rows_to_forecasts(rows: pd.DataFrame, plant_id: str) -> list[QuantileForecast]:
     forecasts: list[QuantileForecast] = []
     for _, row in rows.iterrows():
@@ -218,7 +209,7 @@ def create_app(
     app = FastAPI(
         title="energy-forecasting-service",
         description="Batch probabilistic TFT inference (P10/P50/P90) from SQLite forecast store.",
-        version="1.2.0",
+        version="1.3.0",
     )
     app.add_middleware(RequestContextMiddleware)
 

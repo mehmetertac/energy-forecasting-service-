@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-16
+
+### Added
+
+- Baked demo SQLite store (`docker/demo-store/`, `scripts/export_demo_store.py`, `energy_forecasting.serving.demo_export`) for cloud and k8s; `DEMO_FORECAST_SNAPSHOT=1` disables staleness on the fixed vintage.
+- Azure Container Apps Terraform module (`infra/terraform/`) and tag-triggered deploy workflow (GHCR + OIDC `az containerapp update`).
+- `k8s/` manifests (Deployment, Service, HPA) with CI kind dry-run and rollout.
+- Databricks source notebooks (`databricks/`), `LGBMQuantileModel` pyfunc wrapper, and [docs/databricks.md](docs/databricks.md).
+- Weather ablation (`feature_columns_for_set`, `scripts/ablation_weather.py`, `pipeline/ablation.py`, `pipeline/supervised.py`).
+- Articles and [MONTH_4_REFLECTION.md](MONTH_4_REFLECTION.md).
+
+### Fixed
+
+- Duplicate `_default_get_monitoring` definition in the FastAPI app.
+
 ## [1.2.0] - 2026-12-03
 
 ### Added

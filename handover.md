@@ -1,8 +1,8 @@
 # Handover
 
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-17
 
-Week 9 project: **energy-forecasting-service** — v1.2.0 adds the production loop (Postgres, daily replay, drift, backtests) on top of the TFT serving stack.
+Week 9 project: **energy-forecasting-service** — v1.3.0 adds cloud deploy (Azure Container Apps + GHCR), k8s manifests, Databricks notebooks, and weather ablation on top of the v1.2 production loop.
 
 Remote: https://github.com/mehmetertac/energy-forecasting-service-.git
 
@@ -28,7 +28,15 @@ Remote: https://github.com/mehmetertac/energy-forecasting-service-.git
 | Reproducible host install | Done — `requirements-dev.lock` (`[dev,serve]`), wheels-only docs, `repro` CI matrix |
 | Docker image + compose | Done — serve image unchanged; `pipeline` profile adds TimescaleDB + the daily image |
 | Streamlit dashboard | Done — site selector, horizon slider, P50 + P10–P90 band, monitoring tab |
-| README API reference table + `CHANGELOG.md` | Done — v1.2.0 |
+| README API reference table + `CHANGELOG.md` | Done — v1.3.0 |
+| Demo SQLite baked in serve image (`docker/demo-store/`, `scripts/export_demo_store.py`) | Done — cloud/k8s use `FORECAST_DB=/app/demo/forecasts.db`, `DEMO_FORECAST_SNAPSHOT=1` |
+| Azure Container Apps Terraform + tag deploy workflow | Done — `infra/terraform/`, `.github/workflows/deploy.yml` |
+| Kubernetes manifests + kind CI job | Done — `k8s/`, dry-run + rollout in CI |
+| Databricks UC / MLflow 3 notebooks | Done — `databricks/*.py`, `docs/databricks.md` (screenshots after your run) |
+| Weather ablation (calendar / solar / weather) | Done — `scripts/ablation_weather.py`, `pipeline/ablation.py` |
+| Publish drafts + Month 4 reflection | Done — `docs/articles/`, `MONTH_4_REFLECTION.md` |
+| Git tag `v1.2.0` on production-loop commit | Done locally |
+| Public Azure URL + Databricks screenshots | **You** — Terraform apply, notebook run, `PUBLIC_APP_URL` var |
 
 ## Goal
 
@@ -107,6 +115,14 @@ python scripts/fetch_data.py
 | `Dockerfile` | Multi-stage serve image (uvicorn, non-root, `/data` volume) |
 | `docs/dashboard.png` | README hero screenshot (Streamlit, not matplotlib) |
 | `docs/dashboard.gif` | Short dashboard demo (horizon scrub) |
+| `docker/demo-store/forecasts.db` | Baked batch store for cloud/k8s demos |
+| `infra/terraform/` | Azure Container Apps module |
+| `k8s/` | Deployment, Service, HPA |
+| `databricks/` | Free Edition notebook sources |
+| `src/energy_forecasting/serving/demo_export.py` | Export helper for demo SQLite |
+| `src/energy_forecasting/model/lgbm_pyfunc.py` | UC / MLflow pyfunc wrapper |
+| `src/energy_forecasting/pipeline/supervised.py` | Postgres → supervised issue frames |
+| `src/energy_forecasting/pipeline/ablation.py` | Feature-set ablation metrics |
 
 ## Core module API
 
@@ -159,6 +175,12 @@ Logged **metrics (per fold + mean):** `pinball_q10`, `pinball_q50`, `pinball_q90
 
 Three 2-fold / 2-epoch / 2-plant runs, `hidden_size` ∈ {16, 32, 64}. Best by `mean_crps`: `tft-h16-smoke` → registered as `tft-solar-quantile` v1 Production.
 
+## v1.3.0 release (2026-12-16)
+
+- Cloud: GHCR image on `v*` tags, Azure Container Apps Terraform, demo SQLite in Dockerfile.
+- k8s manifests with CI kind smoke; Databricks notebook sources; weather ablation CLI.
+- Tag `v1.3.0` after CI green, then set `PUBLIC_APP_URL` when Azure is live.
+
 ## v1.2.0 release (2026-12-03)
 
 - Postgres schema and analytical queries; ingest; LightGBM quantile registration.
@@ -180,12 +202,13 @@ Three 2-fold / 2-epoch / 2-plant runs, `hidden_size` ∈ {16, 32, 64}. Best by `
 
 ## Suggested next step
 
-1. Create a Neon database and add the `DATABASE_URL` repository secret. Bootstrap with `scripts/ingest.py`, `scripts/train_lgbm.py --train-until 2019-12-31`, then `scripts/run_pipeline.py --date 2020-01-01`.
-2. Optional: set `WANDB_API_KEY` and re-run one smoke with `--wandb`.
-3. Optional: register a TFT checkpoint (`artifact_uri`) so the daily flow's TFT step stops reporting `degraded`.
+1. `terraform apply` in `infra/terraform/` with `TF_VAR_image` and `TF_VAR_database_url`; set GitHub vars/secrets for deploy workflow; push tag `v1.3.0`.
+2. Run Databricks notebooks; add screenshots under `docs/databricks/` per `docs/databricks.md`.
+3. `python scripts/ablation_weather.py --train-until 2019-12-31` on Neon; paste metrics into `docs/articles/weather-share.md`.
+4. Fill interview gaps in `MONTH_4_REFLECTION.md`.
 
 ## Key commit
 
-Uncommitted working tree: Postgres time-series store, Prefect daily replay, LightGBM quantiles, drift and retrain issues, backtest harness (v1.2.0).
+Push pending: v1.3.0 — Azure deploy, k8s, Databricks notebooks, demo store export, weather ablation, articles. Setup: [infra/GITHUB_SETUP.md](infra/GITHUB_SETUP.md).
 
 Previously: reproducibility sweep — Python 3.11–3.12 pin, `requirements-dev.lock`, wheels-only docs, CI `repro` matrix.

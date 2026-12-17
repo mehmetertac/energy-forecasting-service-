@@ -92,6 +92,23 @@ Compose profile (TimescaleDB, not the default stack):
 docker compose --profile pipeline up --build db pipeline
 ```
 
+## Cloud, Kubernetes, and Databricks (v1.3)
+
+| Surface | Docs |
+|---------|------|
+| **Azure Container Apps** | [infra/terraform/README.md](infra/terraform/README.md) — GHCR image, scale to zero, demo SQLite in the container |
+| **Deploy on tag** | [.github/workflows/deploy.yml](.github/workflows/deploy.yml) — set vars `AZURE_RESOURCE_GROUP`, `AZURE_CONTAINER_APP_NAME`, optional `PUBLIC_APP_URL` |
+| **Kubernetes (kind)** | [k8s/README.md](k8s/README.md) — Deployment, Service, HPA; `kubectl apply --dry-run=client -k k8s/` in CI |
+| **Databricks Free Edition** | [docs/databricks.md](docs/databricks.md), notebooks in [databricks/](databricks/) |
+
+Cloud demo env (also in Terraform):
+
+- `FORECAST_DB=/app/demo/forecasts.db` — baked at build via `python scripts/export_demo_store.py`
+- `DEMO_FORECAST_SNAPSHOT=1` — skip staleness checks for the fixed 2020 vintage
+- `DATABASE_URL` — Neon free tier for `GET /monitoring`
+
+Publish drafts: [docs/articles/weather-share.md](docs/articles/weather-share.md), [docs/articles/production-loop.md](docs/articles/production-loop.md).
+
 ## API example
 
 **Request** (`POST /forecast`):

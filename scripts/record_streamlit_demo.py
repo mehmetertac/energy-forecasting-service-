@@ -5,7 +5,6 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,7 +74,18 @@ def capture() -> None:
 def mp4_to_gif() -> None:
     script = ROOT / "scripts" / "mp4_to_gif.ps1"
     subprocess.check_call(
-        ["powershell", "-NoProfile", "-File", str(script), "-InputMp4", str(OUT_MP4), "-OutputGif", str(OUT_GIF), "-Fps", "12"],
+        [
+            "powershell",
+            "-NoProfile",
+            "-File",
+            str(script),
+            "-InputMp4",
+            str(OUT_MP4),
+            "-OutputGif",
+            str(OUT_GIF),
+            "-Fps",
+            "12",
+        ],
     )
 
 

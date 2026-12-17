@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "energy-forecasting-service"
-version = "1.2.0"
+version = "1.3.0"
 description = "Probabilistic solar TFT serving stack: MLflow tracking, FastAPI, Streamlit"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
@@ -72,7 +72,7 @@ markers = ["postgres: integration tests that need DATABASE_URL"]
 target-version = "py311"
 line-length = 120
 src = ["src", "tests", "scripts"]
-exclude = ["notebooks"]
+exclude = ["notebooks", "databricks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

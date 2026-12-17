@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from energy_forecasting.config import FORECAST_DB, FORECAST_MAX_AGE_HOURS
+from energy_forecasting.config import DEMO_FORECAST_SNAPSHOT, FORECAST_DB, FORECAST_MAX_AGE_HOURS
 from energy_forecasting.model.registry import FORECAST_COLUMNS
 
 FORECAST_ROW_COLUMNS = (*FORECAST_COLUMNS, "actual")
@@ -190,16 +190,17 @@ def get_batch_metadata(
         run_id=str(row["run_id"]),
         generated_at=generated_at,
     )
-    if max_age_hours is not None:
-        limit = max_age_hours
-        if limit != float("inf") and meta.age > timedelta(hours=limit):
+    if not DEMO_FORECAST_SNAPSHOT:
+        if max_age_hours is not None:
+            limit = max_age_hours
+            if limit != float("inf") and meta.age > timedelta(hours=limit):
+                raise StaleForecastError(
+                    f"published batch is stale (age={meta.age}, max={timedelta(hours=limit)})"
+                )
+        elif meta.age > timedelta(hours=FORECAST_MAX_AGE_HOURS):
             raise StaleForecastError(
-                f"published batch is stale (age={meta.age}, max={timedelta(hours=limit)})"
+                f"published batch is stale (age={meta.age}, max={timedelta(hours=FORECAST_MAX_AGE_HOURS)})"
             )
-    elif meta.age > timedelta(hours=FORECAST_MAX_AGE_HOURS):
-        raise StaleForecastError(
-            f"published batch is stale (age={meta.age}, max={timedelta(hours=FORECAST_MAX_AGE_HOURS)})"
-        )
     return meta
 
 

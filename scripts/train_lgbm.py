@@ -5,18 +5,16 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from datetime import UTC, date, datetime, timedelta
+from datetime import date
 
 import lightgbm  # noqa: F401  # before mlflow, see tests/conftest.py
 import mlflow
 import pandas as pd
 
-from energy_forecasting.config import DATA_START, LGBM_MODEL_NAME, MLRUNS_DIR
+from energy_forecasting.config import LGBM_MODEL_NAME, MLRUNS_DIR
 from energy_forecasting.db.engine import get_engine
 from energy_forecasting.db.migrate import apply_migrations
-from energy_forecasting.db.repo import read_observations, read_plant_metadata
 from energy_forecasting.model.tracking import ExperimentTracker
-from energy_forecasting.pipeline.features import build_issue_frame
 from energy_forecasting.pipeline.score import score_wide
 from energy_forecasting.pipeline.steps import (
     _predict_wide,
@@ -24,39 +22,10 @@ from energy_forecasting.pipeline.steps import (
     register_trained_model,
     train_lightgbm_frame,
 )
+from energy_forecasting.pipeline.supervised import build_supervised
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger(__name__)
-
-
-def build_supervised(
-    engine,
-    *,
-    train_until: date,
-    include_solar: bool,
-) -> pd.DataFrame:
-    """Issue-time rows from eight days after the archive start through ``train_until``."""
-    start = datetime.fromisoformat(DATA_START).replace(tzinfo=UTC)
-    end = issue_timestamp(train_until) + timedelta(hours=24)
-    hourly = read_observations(engine, start=start, end=end)
-    metadata = read_plant_metadata(engine)
-    if hourly.empty or metadata.empty:
-        raise RuntimeError("no observations in the database — run scripts/ingest.py first")
-
-    first = date.fromisoformat(DATA_START) + timedelta(days=8)
-    frames: list[pd.DataFrame] = []
-    for day in pd.date_range(first, train_until, freq="D"):
-        issue = issue_timestamp(day.date())
-        window = hourly[
-            (hourly["timestamp"] >= issue - timedelta(days=8))
-            & (hourly["timestamp"] <= issue + timedelta(hours=24))
-        ]
-        if window.empty:
-            continue
-        frames.append(build_issue_frame(window, metadata, issue, include_solar=include_solar))
-    if not frames:
-        raise RuntimeError("feature build produced no rows")
-    return pd.concat(frames, ignore_index=True)
 
 
 def main() -> int:
