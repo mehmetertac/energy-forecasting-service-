@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import pandas as pd
+import pytest
+
+pytest.importorskip("lightgbm")
 
 from energy_forecasting.model.lgbm import LGBMQuantileForecaster
 from energy_forecasting.model.lgbm_pyfunc import LGBMQuantileModel
