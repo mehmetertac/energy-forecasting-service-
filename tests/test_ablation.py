@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
+
+pytest.importorskip("lightgbm")
 
 from energy_forecasting.pipeline.ablation import run_ablation
 from energy_forecasting.pipeline.features import build_issue_frame
