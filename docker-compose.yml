@@ -62,6 +62,37 @@ services:
     depends_on:
       - api
 
+  db:
+    profiles: ["pipeline"]
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_USER: energy
+      POSTGRES_PASSWORD: energy
+      POSTGRES_DB: energy
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U energy -d energy"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  pipeline:
+    profiles: ["pipeline"]
+    build:
+      context: .
+      dockerfile: docker/pipeline.Dockerfile
+    command: python scripts/run_pipeline.py --date 2020-01-02 --dry-run-issue
+    environment:
+      DATABASE_URL: postgresql+psycopg://energy:energy@db:5432/energy
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
   mlflow-data:
   forecast-data:

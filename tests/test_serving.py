@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pandas as pd
 import pytest
 
-from energy_forecasting.model.registry import package_local_forecast
+from energy_forecasting.model.registry import REGISTERED_MODEL_NAME, package_local_forecast
 from energy_forecasting.serving.batch import (
     MissingCovariatesError,
     StaleModelError,
@@ -181,3 +181,39 @@ def test_stale_model_refuses_publish(tmp_path: Path):
 
     with pytest.raises(EmptyForecastError):
         get_batch_metadata(db_path=db_path)
+
+
+def test_stale_model_reseeds_when_seed_if_missing(tmp_path: Path):
+    forecast_path = tmp_path / "forecasts.parquet"
+    _sample_forecast_parquet(forecast_path)
+    tracking_uri = tmp_path / "mlruns"
+    db_path = tmp_path / "forecasts.db"
+
+    result = package_local_forecast(
+        forecast_path=forecast_path,
+        model_name=REGISTERED_MODEL_NAME,
+        tracking_uri=tracking_uri,
+    )
+    stale_version = result.model_version
+
+    with pytest.raises(StaleModelError):
+        publish_day_ahead_forecasts(
+            db_path=db_path,
+            tracking_uri=tracking_uri,
+            model_name=REGISTERED_MODEL_NAME,
+            model_max_age_hours=0,
+            seed_if_missing=False,
+        )
+
+    with pytest.raises(EmptyForecastError):
+        get_batch_metadata(db_path=db_path)
+
+    meta = publish_day_ahead_forecasts(
+        db_path=db_path,
+        tracking_uri=tracking_uri,
+        model_name=REGISTERED_MODEL_NAME,
+        model_max_age_hours=0,
+        seed_if_missing=True,
+    )
+
+    assert int(meta.model_version) > int(stale_version)

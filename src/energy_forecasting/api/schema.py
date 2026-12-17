@@ -91,6 +91,32 @@ class MetricsResponse(BaseModel):
     pi_coverage: float | None = None
 
 
+class DailyScorePoint(BaseModel):
+    """One scored issue-day for the monitoring panel."""
+
+    score_date: str
+    model_name: str
+    model_version: str
+    pinball_q10: float | None = None
+    pinball_q50: float | None = None
+    pinball_q90: float | None = None
+    pi_coverage: float | None = None
+    n_points: int = 0
+
+
+class MonitoringResponse(BaseModel):
+    """Rolling pinball, coverage, and drift for the production loop."""
+
+    days: int
+    scores: list[DailyScorePoint]
+    feature_psi: dict[str, float]
+    prediction_psi: float | None = None
+    dataset_drift: bool = False
+    retrain_triggered: bool = False
+    retrain_reasons: list[str] = Field(default_factory=list)
+    report_path: str | None = None
+
+
 def enforce_quantile_order(q10: float, q50: float, q90: float) -> tuple[float, float, float]:
     """Clip quantiles so P10 <= P50 <= P90 (isotonic on three points)."""
     ordered = sorted([q10, q50, q90])

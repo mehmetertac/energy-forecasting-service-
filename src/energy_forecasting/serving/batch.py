@@ -132,13 +132,25 @@ def publish_day_ahead_forecasts(
 
         seed_production_model(tracking_uri=tracking_uri)
         info = get_production_model(model_name=model_name, tracking_uri=tracking_uri)
+    else:
+        try:
+            assert_model_fresh(
+                model_name=info.name,
+                model_version=info.version,
+                tracking_uri=tracking_uri,
+                max_age_hours=model_max_age_hours,
+            )
+        except StaleModelError as exc:
+            if not seed_if_missing:
+                raise
+            logger.warning(
+                "production model is stale — reseeding synthetic forecasts: %s",
+                exc,
+            )
+            from energy_forecasting.serving.seed import seed_production_model
 
-    assert_model_fresh(
-        model_name=info.name,
-        model_version=info.version,
-        tracking_uri=tracking_uri,
-        max_age_hours=model_max_age_hours,
-    )
+            seed_production_model(tracking_uri=tracking_uri)
+            info = get_production_model(model_name=model_name, tracking_uri=tracking_uri)
 
     _info, model = load_production_pyfunc(
         model_name=info.name,

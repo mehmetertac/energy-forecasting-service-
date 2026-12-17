@@ -28,6 +28,18 @@ QUANTILE_BAND_PLOT = ARTIFACTS_DIR / "plots" / "quantile_bands.png"
 FORECAST_DB = Path(os.environ.get("FORECAST_DB", str(ARTIFACTS_DIR / "forecasts.db")))
 MODEL_MAX_AGE_HOURS = float(os.environ.get("MODEL_MAX_AGE_HOURS", "24"))
 FORECAST_MAX_AGE_HOURS = float(os.environ.get("FORECAST_MAX_AGE_HOURS", "36"))
+# Cloud/k8s baked SQLite (fixed 2020 vintage) — skip staleness when set.
+DEMO_FORECAST_SNAPSHOT = os.environ.get("DEMO_FORECAST_SNAPSHOT", "").strip().lower() in {"1", "true", "yes"}
+
+DATABASE_URL = os.environ.get("DATABASE_URL")
+LGBM_MODEL_NAME = "lgbm-solar-quantile"
+REPORTS_DIR = ARTIFACTS_DIR / "reports"
+
+COVERAGE_RETRAIN_THRESHOLD = 0.80
+COVERAGE_RETRAIN_DAYS = 7
+PSI_RETRAIN_THRESHOLD = 0.20
+DRIFT_REFERENCE_DAYS = 30
+DRIFT_CURRENT_DAYS = 7
 
 CV_N_SPLITS = 5
 
@@ -44,6 +56,9 @@ TFT_EARLY_STOPPING_PATIENCE = 5
 
 DATA_START = "2018-01-01"
 DATA_END = "2020-09-30"
+# Replay clock over the OPSD archive (no live feed). Lags need a week of history.
+REPLAY_START = "2018-01-09"
+REPLAY_END = DATA_END
 REGION_ID = "DE_LU_PV"
 N_PLANTS = 12
 MIN_PLANT_CAPACITY_MW = 5.0

@@ -25,6 +25,7 @@ COPY --from=builder /install /usr/local
 COPY pyproject.toml README.md ./
 COPY src/ src/
 COPY scripts/ scripts/
+COPY docker/demo-store/ /app/demo/
 
 RUN mkdir -p /data && chown app:app /data && \
     pip install --no-cache-dir --no-deps . && \

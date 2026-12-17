@@ -1,0 +1,67 @@
+name: daily-pipeline
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Replay date YYYY-MM-DD. Leave empty to advance the cursor."
+        required: false
+        type: string
+
+concurrency:
+  group: daily-pipeline
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Restore processed parquet
+        id: data-cache
+        uses: actions/cache@v4
+        with:
+          path: data/processed
+          key: opsd-processed-${{ hashFiles('scripts/fetch_data.py', 'src/energy_forecasting/data/**') }}
+
+      - name: Fetch OPSD when the cache misses
+        if: steps.data-cache.outputs.cache-hit != 'true'
+        run: |
+          pip install -e .
+          python scripts/fetch_data.py
+
+      - name: Install pipeline extras
+        run: pip install -e ".[db,pipeline]"
+
+      - name: Run one replay day
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ -n "${{ inputs.date }}" ]; then
+            python scripts/run_pipeline.py --date "${{ inputs.date }}"
+          else
+            python scripts/run_pipeline.py --advance
+          fi
+
+      - name: Upload drift report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-report
+          path: artifacts/reports/
+          if-no-files-found: ignore
