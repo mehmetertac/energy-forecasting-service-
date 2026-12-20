@@ -7,12 +7,18 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+# LightGBM must load before pandas. Pandas imports pyarrow, and on Windows that
+# order makes a later booster.predict call an access violation.
+import lightgbm  # noqa: F401
 import pandas as pd
 from sqlalchemy.engine import Engine
 
 from energy_forecasting.config import (
+    ACI_GAMMA,
+    CONFORMAL_CAL_DAYS,
     DRIFT_CURRENT_DAYS,
     DRIFT_REFERENCE_DAYS,
+    INTERVAL_METHOD,
     LGBM_MODEL_NAME,
     PSI_RETRAIN_THRESHOLD,
     REPLAY_END,
@@ -35,6 +41,7 @@ from energy_forecasting.db.repo import (
     upsert_daily_score,
     upsert_drift_report,
 )
+from energy_forecasting.model.conformal import apply_interval_method, published_model_name
 from energy_forecasting.model.lgbm import LGBMQuantileForecaster
 from energy_forecasting.model.registry import REGISTERED_MODEL_NAME
 from energy_forecasting.model.tft_infer import TFTUnavailable, forecast_tft_checkpoint, tft_runtime_available
@@ -236,6 +243,9 @@ def run_daily(
     metadata: pd.DataFrame | None = None,
     include_solar: bool = True,
     dry_run_issue: bool = False,
+    interval_method: str | None = None,
+    aci_gamma: float | None = None,
+    conformal_cal_days: int | None = None,
 ) -> dict[str, Any]:
     """Run one replay day. Re-running the same date replaces that vintage only."""
     if engine is None:
@@ -253,6 +263,9 @@ def run_daily(
             metadata=metadata,
             include_solar=include_solar,
             dry_run_issue=dry_run_issue,
+            interval_method=interval_method,
+            aci_gamma=aci_gamma,
+            conformal_cal_days=conformal_cal_days,
             steps=steps,
         )
     except Exception as exc:
@@ -271,6 +284,9 @@ def _run_daily_steps(
     metadata: pd.DataFrame | None,
     include_solar: bool,
     dry_run_issue: bool,
+    interval_method: str | None,
+    aci_gamma: float | None,
+    conformal_cal_days: int | None,
     steps: dict[str, Any],
 ) -> dict[str, Any]:
     issue = issue_timestamp(as_of)
@@ -300,6 +316,29 @@ def _run_daily_steps(
     model_version_id = int(model_row["model_version_id"])
     wide = _predict_wide(model, frame)
     steps["forecast_lgbm"] = f"{len(wide)} rows"
+    method = (interval_method or INTERVAL_METHOD).strip().lower()
+    gamma = ACI_GAMMA if aci_gamma is None else float(aci_gamma)
+    cal_days = CONFORMAL_CAL_DAYS if conformal_cal_days is None else int(conformal_cal_days)
+    published = wide
+    published_version_id = model_version_id
+    if method != "raw":
+        raw_history = _raw_history(engine, model_version_id, as_of, cal_days)
+        actuals_hist = read_observations(
+            engine,
+            start=issue - timedelta(days=cal_days + 1),
+            end=issue,
+        )
+        published = apply_interval_method(
+            wide,
+            raw_history,
+            actuals_hist,
+            method=method,
+            gamma=gamma,
+            cal_days=cal_days,
+        )
+        published_row = _ensure_published_version(engine, model_row, method)
+        published_version_id = int(published_row["model_version_id"])
+    steps["interval_method"] = method
 
     tft_wide, tft_status = _try_tft(engine, history, meta, issue)
     steps["forecast_tft"] = tft_status
@@ -319,10 +358,19 @@ def _run_daily_steps(
         model_version_id=model_version_id,
         issue_time=issue,
     )
+    if method != "raw":
+        replace_forecasts(
+            engine,
+            _wide_to_rows(published, power_series_ids(engine), published_version_id),
+            model_version_id=published_version_id,
+            issue_time=issue,
+        )
     steps["write_forecasts"] = n_written
 
     yesterday = issue_timestamp(as_of - timedelta(days=1))
-    vintage = read_forecast_vintage(engine, model_version_id=model_version_id, issue_time=yesterday)
+    vintage = read_forecast_vintage(
+        engine, model_version_id=published_version_id, issue_time=yesterday
+    )
     actuals = read_observations(engine, start=yesterday, end=yesterday + timedelta(hours=24))
     scored = score_wide(vintage, actuals) if not vintage.empty else None
     if scored is None:
@@ -334,7 +382,7 @@ def _run_daily_steps(
             engine,
             {
                 "score_date": as_of - timedelta(days=1),
-                "model_version_id": model_version_id,
+                "model_version_id": published_version_id,
                 "pinball_q10": overall.get("pinball_q10"),
                 "pinball_q50": overall.get("pinball_q50"),
                 "pinball_q90": overall.get("pinball_q90"),
@@ -380,6 +428,48 @@ def _run_daily_steps(
         "retrain": steps["retrain"],
         "model_version_id": model_version_id,
     }
+
+
+def _raw_history(
+    engine: Engine,
+    model_version_id: int,
+    as_of: date,
+    cal_days: int,
+) -> pd.DataFrame:
+    parts: list[pd.DataFrame] = []
+    for offset in range(1, cal_days + 1):
+        vintage = read_forecast_vintage(
+            engine,
+            model_version_id=model_version_id,
+            issue_time=issue_timestamp(as_of - timedelta(days=offset)),
+        )
+        if not vintage.empty:
+            parts.append(vintage)
+    if not parts:
+        return pd.DataFrame()
+    return pd.concat(parts, ignore_index=True)
+
+
+def _ensure_published_version(
+    engine: Engine,
+    base_row: dict[str, Any],
+    method: str,
+) -> dict[str, Any]:
+    name = published_model_name(str(base_row["name"]), method)
+    existing = get_model_version(engine, name, stage="Production")
+    if existing is not None:
+        return existing
+    return register_model_version(
+        engine,
+        name=name,
+        family="lightgbm",
+        stage="Production",
+        trained_from=base_row.get("trained_from"),
+        trained_until=base_row.get("trained_until"),
+        params={"interval_method": method, "base_model": base_row["name"]},
+        metrics={},
+        artifact=None,
+    )
 
 
 def train_lightgbm_frame(

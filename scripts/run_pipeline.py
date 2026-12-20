@@ -24,6 +24,8 @@ def main() -> int:
         action="store_true",
         help="Evaluate the retrain rule without opening an issue",
     )
+    parser.add_argument("--interval-method", default=None, choices=("raw", "cqr", "aci"))
+    parser.add_argument("--aci-gamma", type=float, default=None)
     parser.add_argument("--database-url", default=None)
     args = parser.parse_args()
     if args.date and args.advance:
@@ -34,7 +36,13 @@ def main() -> int:
         engine = get_engine(args.database_url)
         apply_migrations(engine)
         as_of = date.fromisoformat(args.date) if args.date else next_as_of(engine)
-        result = run_daily(as_of, engine=engine, dry_run_issue=args.dry_run_issue)
+        result = run_daily(
+            as_of,
+            engine=engine,
+            dry_run_issue=args.dry_run_issue,
+            interval_method=args.interval_method,
+            aci_gamma=args.aci_gamma,
+        )
     except Exception as exc:
         logger.error("pipeline failed: %s", exc)
         return 1

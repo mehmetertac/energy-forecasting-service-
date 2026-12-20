@@ -175,6 +175,33 @@ def test_daily_flow_is_idempotent(pg, synthetic_hourly, synthetic_metadata):
     assert first["n_forecasts"] == 2 * 24 * 3
 
 
+def test_daily_flow_aci_is_idempotent(pg, synthetic_hourly, synthetic_metadata):
+    _register_fitted(pg, synthetic_hourly, synthetic_metadata)
+    as_of = date(2019, 6, 3)
+    first = run_daily(
+        as_of,
+        engine=pg,
+        hourly=synthetic_hourly,
+        metadata=synthetic_metadata,
+        include_solar=False,
+        dry_run_issue=True,
+        interval_method="aci",
+        aci_gamma=0.01,
+    )
+    second = run_daily(
+        as_of,
+        engine=pg,
+        hourly=synthetic_hourly,
+        metadata=synthetic_metadata,
+        include_solar=False,
+        dry_run_issue=True,
+        interval_method="aci",
+        aci_gamma=0.01,
+    )
+    assert first["steps"]["interval_method"] == "aci"
+    assert first["n_forecasts"] == second["n_forecasts"]
+
+
 def test_backtest_refuses_in_sample_and_scores_a_later_window(pg, synthetic_hourly, synthetic_metadata):
     _register_fitted(pg, synthetic_hourly, synthetic_metadata)
     with pytest.raises(InSampleWindowError):
