@@ -210,6 +210,8 @@ Three 2-fold / 2-epoch / 2-plant runs, `hidden_size` ∈ {16, 32, 64}. Best by `
 
 ## Key commit
 
-**15b6dfd** — v1.3.0 on branch `release/v1.3.0`, PR [#7](https://github.com/mehmetertac/energy-forecasting-service-/pull/7). After merge: push tags `v1.2.0`, `v1.3.0`; setup [infra/GITHUB_SETUP.md](infra/GITHUB_SETUP.md).
+**0a18228** — interval methods `raw` / `cqr` / `aci` on the daily pipeline and backtest.
+
+Previously: **15b6dfd** — v1.3.0 on branch `release/v1.3.0`, PR [#7](https://github.com/mehmetertac/energy-forecasting-service-/pull/7).
 
 Previously: reproducibility sweep — Python 3.11–3.12 pin, `requirements-dev.lock`, wheels-only docs, CI `repro` matrix.
