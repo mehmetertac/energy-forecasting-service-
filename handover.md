@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-20
 
 Week 9 project: **energy-forecasting-service** — v1.3.0 adds cloud deploy (Azure Container Apps + GHCR), k8s manifests, Databricks notebooks, and weather ablation on top of the v1.2 production loop.
 
@@ -37,6 +37,7 @@ Remote: https://github.com/mehmetertac/energy-forecasting-service-.git
 | Publish drafts + Month 4 reflection | Done — `docs/articles/`, `MONTH_4_REFLECTION.md` |
 | Git tag `v1.2.0` on production-loop commit | Done locally |
 | Public Azure URL + Databricks screenshots | **You** — Terraform apply, notebook run, `PUBLIC_APP_URL` var |
+| Interval methods `raw` / `cqr` / `aci` on the daily pipeline and backtest | Done — default `raw`; ACI γ=0.05 |
 
 ## Goal
 
@@ -141,11 +142,11 @@ meta = publish_day_ahead_forecasts()  # Production pyfunc → FORECAST_DB
 # Docker / compose: MLFLOW_TRACKING_URI=http://mlflow:5000, FORECAST_DB=/data/forecasts.db
 ```
 
-CLI flags on `scripts/run_pipeline.py`: `--date`, `--advance`, `--dry-run-issue`, `--database-url`.
+CLI flags on `scripts/run_pipeline.py`: `--date`, `--advance`, `--dry-run-issue`, `--database-url`, `--interval-method {raw,cqr,aci}`, `--aci-gamma`.
 
 CLI flags on `scripts/train_lgbm.py`: `--train-until`, `--holdout-days` (default 14), `--n-estimators`, `--min-data-in-leaf`, `--stage`, `--no-solar`.
 
-CLI flags on `scripts/backtest.py`: `--model` (`name` or `name:version`), `--start`, `--end`, `--plants`, `--write-forecasts`, `--allow-in-sample`, `--no-solar`.
+CLI flags on `scripts/backtest.py`: `--model` (`name` or `name:version`), `--start`, `--end`, `--plants`, `--write-forecasts`, `--allow-in-sample`, `--no-solar`, `--interval-method {raw,cqr,aci}`, `--aci-gamma`.
 
 CLI flags on `scripts/ingest.py`: `--start`, `--end`, `--database-url`.
 
@@ -209,6 +210,8 @@ Three 2-fold / 2-epoch / 2-plant runs, `hidden_size` ∈ {16, 32, 64}. Best by `
 
 ## Key commit
 
-**15b6dfd** — v1.3.0 on branch `release/v1.3.0`, PR [#7](https://github.com/mehmetertac/energy-forecasting-service-/pull/7). After merge: push tags `v1.2.0`, `v1.3.0`; setup [infra/GITHUB_SETUP.md](infra/GITHUB_SETUP.md).
+**0a18228** — interval methods `raw` / `cqr` / `aci` on the daily pipeline and backtest.
+
+Previously: **15b6dfd** — v1.3.0 on branch `release/v1.3.0`, PR [#7](https://github.com/mehmetertac/energy-forecasting-service-/pull/7).
 
 Previously: reproducibility sweep — Python 3.11–3.12 pin, `requirements-dev.lock`, wheels-only docs, CI `repro` matrix.

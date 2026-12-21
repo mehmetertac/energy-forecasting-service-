@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-20
+
+### Added
+
+- Interval post-processor (`raw`, `cqr`, `aci`) applied after LightGBM predict in the daily pipeline and backtest.
+- CLI flags `--interval-method` and `--aci-gamma`. Default method remains `raw`. ACI default γ is 0.05 from the OPSD solar walk.
+- Raw vintages stay on `lgbm-solar-quantile`; adjusted bands are stored on `lgbm-solar-quantile+cqr` or `+aci`.
+
 ## [1.3.0] - 2026-12-16
 
 ### Added

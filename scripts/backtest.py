@@ -32,6 +32,8 @@ def main() -> int:
     parser.add_argument("--write-forecasts", action="store_true")
     parser.add_argument("--allow-in-sample", action="store_true")
     parser.add_argument("--no-solar", action="store_true")
+    parser.add_argument("--interval-method", default="raw", choices=("raw", "cqr", "aci"))
+    parser.add_argument("--aci-gamma", type=float, default=0.05)
     parser.add_argument("--database-url", default=None)
     args = parser.parse_args()
 
@@ -50,6 +52,8 @@ def main() -> int:
             write_forecasts=args.write_forecasts,
             allow_in_sample=args.allow_in_sample,
             include_solar=not args.no_solar,
+            interval_method=args.interval_method,
+            aci_gamma=args.aci_gamma,
         )
     except Exception as exc:
         logger.error("backtest failed: %s", exc)

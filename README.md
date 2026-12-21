@@ -83,6 +83,7 @@ flowchart LR
 | Schedule | [.github/workflows/daily-pipeline.yml](.github/workflows/daily-pipeline.yml) at 05:00 UTC, against a `DATABASE_URL` secret (Neon) |
 | Drift | Evidently HTML under `artifacts/reports/`, plus PSI. Coverage below 80% for 7 scored days, or PSI above 0.20, opens a `retrain-trigger` issue |
 | Backtest | `python scripts/backtest.py --model lgbm-solar-quantile:1 --start 2020-01-01 --end 2020-01-14` |
+| Interval method | `--interval-method {raw,cqr,aci}` on `scripts/run_pipeline.py` and `scripts/backtest.py`. Default `raw`. `aci` uses γ=0.05 and a night mask. Decision rule: sibling repo `energy-causal-conformal` README. |
 
 The clock is a **replay** over 2018-01-09 .. 2020-09-30. Weather at the target hour is the archive value (a perfect forecast). Power lags never read past `issue_time`. TFT runs only when torch and a checkpoint path are registered; otherwise that step is skipped and the run is `degraded`. LightGBM runs every day.
 
@@ -278,6 +279,7 @@ scripts/register_model.py       # register best run → Production
 scripts/daily_forecast.py       # nightly batch: registry → SQLite
 scripts/run_pipeline.py         # one replay day: actuals → forecasts → drift
 scripts/backtest.py             # replay a registered version over a window
+src/energy_forecasting/model/conformal.py  # raw / CQR / ACI interval post-processor
 sql/                            # Postgres DDL, Timescale option, analytical queries
 dashboard/                      # Streamlit dashboard (:8501 in compose)
 docker-compose.yml              # MLflow + batch + API + dashboard

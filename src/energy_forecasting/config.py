@@ -35,6 +35,10 @@ DATABASE_URL = os.environ.get("DATABASE_URL")
 LGBM_MODEL_NAME = "lgbm-solar-quantile"
 REPORTS_DIR = ARTIFACTS_DIR / "reports"
 
+INTERVAL_METHOD = os.environ.get("INTERVAL_METHOD", "raw").strip().lower() or "raw"
+ACI_GAMMA = float(os.environ.get("ACI_GAMMA", "0.05"))
+CONFORMAL_CAL_DAYS = int(os.environ.get("CONFORMAL_CAL_DAYS", "21"))
+
 COVERAGE_RETRAIN_THRESHOLD = 0.80
 COVERAGE_RETRAIN_DAYS = 7
 PSI_RETRAIN_THRESHOLD = 0.20
